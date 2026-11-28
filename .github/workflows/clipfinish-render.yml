@@ -1,0 +1,195 @@
+# ClipFinish on GitHub Actions — batch final-edit job
+#
+# What this is: a batch job, not a live service. The Web UI (Cloudflare
+# Worker + Pages) triggers it with the clips you selected from a FuseClip
+# batch. ONE run processes ALL selected clips, then uploads the finals
+# permanently to Google Drive under Clipping Assests / videos / <batch-id>/.
+#
+# Repo is PUBLIC: public repos get unlimited free minutes and 4 vCPU /
+# 16 GB runners. No secret is hardcoded anywhere and none is sent in a
+# workflow input. Every secret lives in the GitHub Environment named
+# `clipping` (Repo Settings > Environments > clipping > Environment
+# secrets). The job declares `environment: clipping`, which is the only
+# way those secrets reach the runner.
+#
+# Environment secrets needed (all in the `clipping` environment):
+#   SENSENOVA_API_KEY      OpenAI-compatible API key (Sensenova)
+#   SENSENOVA_BASE_URL     e.g. https://token.sensenova.ai/v1
+#   SENSENOVA_MODEL        e.g. sensenova-6.8-flash-lite
+#   GDRIVE_SA_JSON_B64     base64 of the Google service-account JSON key
+#   GDRIVE_VIDEOS_FOLDER_ID  Drive id of Clipping Assests / videos
+#                          (shared with the service-account email)
+#   R2_ACCOUNT_ID          Cloudflare account id
+#   R2_BUCKET              R2 bucket name, e.g. clip-pipeline-clips
+#   R2_ACCESS_KEY_ID       R2 API token access key
+#   R2_SECRET_ACCESS_KEY   R2 API token secret
+#
+# The LLM endpoint and model id may also be sent per run from the Web UI
+# in plain text (inputs llm_base_url / llm_model). They override the env
+# secrets for that run. The API KEY itself is never sent from the UI, it
+# only ever comes from the environment secret.
+#
+# Music: the repo ships ONLY music_library/index.json (224 KB), not the
+# 1.8 GB of audio. The index holds a Drive file id per track (350 tracks
+# linked 2026-11-28). At render time auto-pick chooses a track and
+# ClipFinish downloads just that one mp3 from Drive (download_track).
+# If a download ever fails, the clip still renders with the pad bed.
+#
+# The LLM is ALWAYS checked before any clip renders: the workflow calls
+# the endpoint first, and if it does not answer the run stops right there
+# and the error shows in the Actions output.
+name: ClipFinish render
+
+on:
+  workflow_dispatch:
+    inputs:
+      batch_id:
+        description: "Batch id from the FuseClip run (Drive folder name)"
+        required: true
+        type: string
+      clips_json:
+        description: "JSON array of selected clips: [{file, download_url, title, credit, type, hook, music}]"
+        required: true
+        type: string
+      llm_base_url:
+        description: "OpenAI-compatible base URL (blank = use env secret)"
+        required: false
+        default: ""
+        type: string
+      llm_model:
+        description: "Model id (blank = use env secret)"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    environment: clipping
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg, rclone, ClipFinish
+        run: |
+          sudo apt-get update -y && sudo apt-get install -y ffmpeg rclone jq
+          python -m pip install --upgrade pip
+          python -m pip install -e . google-api-python-client google-auth
+
+      - name: Verify music index (tracks download from Drive on demand)
+        run: |
+          python3 -c "
+          import json
+          idx = json.load(open('music_library/index.json'))
+          linked = sum(1 for t in idx['tracks'] if t.get('drive_id'))
+          print(f\"music index: {len(idx['tracks'])} tracks, {linked} with a Drive id\")
+          assert linked > 0, 'no Drive-linked tracks in music_library/index.json'
+          "
+
+      - name: Check LLM before anything renders
+        env:
+          KEY: ${{ secrets.SENSENOVA_API_KEY }}          SECRET_BASE: ${{ secrets.SENSENOVA_BASE_URL }}
+          SECRET_MODEL: ${{ secrets.SENSENOVA_MODEL }}
+          INPUT_BASE: ${{ inputs.llm_base_url }}
+          INPUT_MODEL: ${{ inputs.llm_model }}
+        run: |
+          BASE="${INPUT_BASE:-$SECRET_BASE}"
+          MODEL="${INPUT_MODEL:-$SECRET_MODEL}"
+          if [ -z "$BASE" ] || [ -z "$MODEL" ] || [ -z "$KEY" ]; then
+            echo "ERROR: LLM not configured (base URL, model or key missing). Check the clipping environment secrets."
+            exit 1
+          fi
+          echo "LLM_BASE_URL=$BASE" >> "$GITHUB_ENV"
+          echo "LLM_MODEL=$MODEL" >> "$GITHUB_ENV"
+          CODE=$(curl -s -o /tmp/models.json -w "%{http_code}" \
+            "$BASE/v1/models" -H "Authorization: Bearer $KEY")
+          if [ "$CODE" != "200" ]; then
+            echo "ERROR: LLM endpoint did not answer (HTTP $CODE at $BASE/v1/models). Stopping before any clip renders."
+            cat /tmp/models.json || true
+            exit 1
+          fi
+          echo "LLM check passed: $BASE / $MODEL"
+          python3 tools/set_llm.py --base-url "$BASE" --model "$MODEL"
+
+      - name: Download selected clips from R2
+        env:
+          CLIPS_JSON: ${{ inputs.clips_json }}
+        run: |
+          mkdir -p clips finished
+          echo "$CLIPS_JSON" | python3 -c "
+          import json, sys
+          clips = json.load(sys.stdin)
+          assert isinstance(clips, list) and clips, 'clips_json must be a non-empty array'
+          json.dump(clips, open('clips.json', 'w'), indent=2)
+          print(f'{len(clips)} clips selected')
+          "
+          N=$(jq length clips.json)
+          for i in $(seq 0 $((N - 1))); do
+            FILE=$(jq -r ".[$i].file" clips.json)
+            URL=$(jq -r ".[$i].download_url" clips.json)
+            echo "Downloading clip $((i + 1))/$N: $FILE"
+            curl -L --fail "$URL" -o "clips/$FILE"
+            file "clips/$FILE"
+            test "$(stat -c%s "clips/$FILE")" -gt 1000000
+          done
+          ls -la clips/
+
+      - name: Run ClipFinish (all selected clips, one run)
+        env:
+          CLIPFINISH_API_KEY: ${{ secrets.SENSENOVA_API_KEY }}
+        run: |
+          python -m clipfinish.cli check
+          N=$(jq length clips.json)
+          for i in $(seq 0 $((N - 1))); do
+            FILE=$(jq -r ".[$i].file" clips.json)
+            TITLE=$(jq -r ".[$i].title // empty" clips.json)
+            CREDIT=$(jq -r ".[$i].credit // empty" clips.json)
+            TYPE=$(jq -r ".[$i].type // \"auto\"" clips.json)
+            HOOK=$(jq -r ".[$i].hook // true" clips.json)
+            MUSIC=$(jq -r ".[$i].music // \"auto\"" clips.json)
+            echo "=== Clip $((i + 1))/$N: $FILE (type=$TYPE hook=$HOOK music=$MUSIC) ==="
+            ARGS=(run "clips/$FILE" --type "$TYPE" --music "$MUSIC")
+            if [ -n "$TITLE" ]; then ARGS+=(--title "$TITLE"); fi
+            if [ -n "$CREDIT" ]; then ARGS+=(--credit "$CREDIT"); fi
+            if [ "$HOOK" = "false" ]; then ARGS+=(--no-hook); fi
+            python -m clipfinish.cli "${ARGS[@]}"
+          done
+          ls -la finished/
+
+      - name: Upload finals to Google Drive (permanent)
+        env:
+          GDRIVE_SA_JSON_B64: ${{ secrets.GDRIVE_SA_JSON_B64 }}
+          GDRIVE_VIDEOS_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
+          BATCH_ID: ${{ inputs.batch_id }}
+          RCLONE_CONFIG_DRIVE_TYPE: drive
+          RCLONE_CONFIG_DRIVE_SCOPE: drive.file
+          RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
+        run: |
+          echo "$GDRIVE_SA_JSON_B64" | base64 -d > /tmp/sa.json
+          export RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE=/tmp/sa.json
+          rclone copy finished/ "DRIVE:${BATCH_ID}/" --progress
+          echo "Verifying Drive upload:"
+          rclone ls "DRIVE:${BATCH_ID}/"
+          python3 tools/drive_folder.py \
+            --parent "$GDRIVE_VIDEOS_FOLDER_ID" --name "$BATCH_ID" \
+            --sa-json /tmp/sa.json --out drive.json
+          cat drive.json
+
+      - name: Publish Drive link to R2 (so the Web UI can show it)
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_ENDPOINT: "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+          RCLONE_CONFIG_R2_REGION: auto
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          BATCH_ID: ${{ inputs.batch_id }}
+        run: |
+          rclone copy drive.json "R2:${R2_BUCKET}/clips/${BATCH_ID}/"
+          echo "Drive link published for batch ${BATCH_ID}"
