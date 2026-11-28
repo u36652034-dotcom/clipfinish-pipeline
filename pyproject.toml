@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clipfinish"
+version = "0.1.0"
+description = "Auto-detect and final-edit tool for short vertical clips"
+requires-python = ">=3.11"
+dependencies = ["opencv-python-headless==4.11.0.86", "numpy", "pillow",
+                "faster-whisper"]
+# Pinned to 4.11: OpenCV 5.x removed cv2.CascadeClassifier and no longer
+# ships haarcascade_frontalface_default.xml, which the PRD (section 5)
+# requires for face detection.
+# Pillow renders title/credit lines that contain emoji: Poppins has no
+# emoji glyphs, so those lines are drawn to a transparent PNG (Poppins
+# for text, Noto Color Emoji for emoji) and overlaid, instead of
+# drawtext, which cannot use the bitmap-only emoji font at all.
+# faster-whisper is a BASE dependency (not the optional transcribe
+# extra) since 2026-11-25: the reference-style finish (hook freeze,
+# LLM story) is on by default and needs a transcript. When it was
+# optional, a PC without it silently produced clips with no hook at
+# all and no error (Osman, 2026-11-25). First transcribe downloads
+# the tiny model (~75 MB) to the HF cache.
+
+[project.optional-dependencies]
+# Kept for backwards compatibility: `clipfinish[transcribe]` still
+# resolves, but faster-whisper is already in the base dependencies.
+transcribe = ["faster-whisper"]
+
+[project.scripts]
+clipfinish = "clipfinish.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["clipfinish*"]

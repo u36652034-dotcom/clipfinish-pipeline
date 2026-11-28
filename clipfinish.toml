@@ -1,0 +1,20 @@
+# ClipFinish machine config. The API key is NEVER stored here.
+# It comes from the env var named in [llm] api_key_env, or from
+# .clipfinish.key (mode 600) written by the UI.
+[paths]
+out_dir  = "./finished"
+work_dir  = "./work"
+sfx_dir   = ""
+font_path = ""
+
+[llm]
+mode        = "always"
+base_url    = "https://token.sensenova.ai/v1"
+model       = "sensenova-6.8-flash-lite"
+vision      = true
+timeout_s   = 30
+api_key_env = "CLIPFINISH_API_KEY"
+
+[ui]
+host = "127.0.0.1"
+port = 24512

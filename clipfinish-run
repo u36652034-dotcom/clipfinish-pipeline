@@ -1,0 +1,4 @@
+#!/bin/sh
+# ClipFinish launcher — runs the CLI from the repo venv.
+DIR="$(cd "$(dirname "$0")" && pwd)"
+exec "$DIR/.venv/bin/python" -m clipfinish.cli "$@"
