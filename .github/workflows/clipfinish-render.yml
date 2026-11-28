@@ -93,7 +93,8 @@ jobs:
 
       - name: Check LLM before anything renders
         env:
-          KEY: ${{ secrets.SENSENOVA_API_KEY }}          SECRET_BASE: ${{ secrets.SENSENOVA_BASE_URL }}
+          KEY: ${{ secrets.SENSENOVA_API_KEY }}
+          SECRET_BASE: ${{ secrets.SENSENOVA_BASE_URL }}
           SECRET_MODEL: ${{ secrets.SENSENOVA_MODEL }}
           INPUT_BASE: ${{ inputs.llm_base_url }}
           INPUT_MODEL: ${{ inputs.llm_model }}
