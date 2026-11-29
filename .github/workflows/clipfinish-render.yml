@@ -164,7 +164,6 @@ jobs:
 
       - name: Upload finals to Google Drive (permanent)
         env:
-          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
           GDRIVE_SA_JSON_B64: ${{ secrets.GDRIVE_SA_JSON_B64 }}
           GDRIVE_VIDEOS_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
           BATCH_ID: ${{ inputs.batch_id }}
@@ -187,6 +186,7 @@ jobs:
       - name: Publish Drive link to R2 (so the Web UI can show it)
         env:
           RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
           RCLONE_CONFIG_R2_PROVIDER: Cloudflare
           RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
