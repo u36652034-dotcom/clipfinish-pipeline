@@ -162,17 +162,19 @@ jobs:
           done
           ls -la finished/
 
-      - name: Upload finals to Google Drive (permanent)
+            - name: Upload finals to Google Drive (permanent)
         env:
           GDRIVE_SA_JSON_B64: ${{ secrets.GDRIVE_SA_JSON_B64 }}
           GDRIVE_VIDEOS_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
           BATCH_ID: ${{ inputs.batch_id }}
           RCLONE_CONFIG_DRIVE_TYPE: drive
-          RCLONE_CONFIG_DRIVE_SCOPE: drive.file
+          RCLONE_CONFIG_DRIVE_SCOPE: drive
+          RCLONE_CONFIG_DRIVE_CLIENT_ID: ${{ secrets.GDRIVE_CLIENT_ID }}
+          RCLONE_CONFIG_DRIVE_CLIENT_SECRET: ${{ secrets.GDRIVE_CLIENT_SECRET }}
+          RCLONE_CONFIG_DRIVE_TOKEN: ${{ secrets.GDRIVE_TOKEN }}
           RCLONE_CONFIG_DRIVE_ROOT_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
         run: |
           echo "$GDRIVE_SA_JSON_B64" | base64 -d > /tmp/sa.json
-          export RCLONE_CONFIG_DRIVE_SERVICE_ACCOUNT_FILE=/tmp/sa.json
           rclone copy finished/ "DRIVE:${BATCH_ID}/" --progress
           echo "Verifying Drive upload:"
           rclone ls "DRIVE:${BATCH_ID}/"
