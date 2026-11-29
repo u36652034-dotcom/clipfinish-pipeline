@@ -715,7 +715,7 @@ def build_ffmpeg_args(inp: str, plan: dict, out_part: str, styles: dict,
               f"LRA={loud_cfg['lra']}:measured_I={loud['input_i']:.2f}:"
               f"measured_TP={loud['input_tp']:.2f}:measured_LRA={loud['input_lra']:.2f}:"
               f"measured_thresh={loud['input_thresh']:.2f}:"
-              f"offset={loud['target_offset']:.2f}:linear=true[a0]")
+              f"offset={loud['target_offset']:.2f}:linear=true,aresample=48000[a0]")
         filters.append(ln)
         mix_inputs = ["[a0]"]
         # sfx: one input per sound type, asplit per use
