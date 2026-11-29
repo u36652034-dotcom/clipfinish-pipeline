@@ -161,7 +161,19 @@ jobs:
             python -m clipfinish.cli "${ARGS[@]}"
           done
           ls -la finished/
-
+      - name: Add FuseClip titles and hashtags file
+        env:
+          RCLONE_CONFIG_R2_TYPE: s3
+          RCLONE_CONFIG_R2_PROVIDER: Cloudflare
+          RCLONE_CONFIG_R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          RCLONE_CONFIG_R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          RCLONE_CONFIG_R2_ENDPOINT: "https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+          RCLONE_CONFIG_R2_REGION: auto
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          BATCH_ID: ${{ inputs.batch_id }}
+        run: |
+          rclone copy "R2:${R2_BUCKET}/clips/${BATCH_ID}/${BATCH_ID}.txt" finished/
+          test -f "finished/${BATCH_ID}.txt" && cat "finished/${BATCH_ID}.txt" || echo "WARNING: ${BATCH_ID}.txt not found in R2"
       - name: Upload finals to Google Drive (permanent)
         env:
           GDRIVE_SA_JSON_B64: ${{ secrets.GDRIVE_SA_JSON_B64 }}
