@@ -762,13 +762,16 @@ def build_ffmpeg_args(inp: str, plan: dict, out_part: str, styles: dict,
         else:
             filters.append(f"[a0]alimiter=limit={loud_cfg["limiter"]}:level=false[a]")
         a_out = "a"
+    filters.append(f"[{v_final}]tpad=stop_mode=clone:stop_duration=0.5[vend]")
+    if a_out:
+        filters.append("[a]apad=pad_dur=0.5[aend]")
 
     argv = ["ffmpeg", "-v", "error", "-y"] + inputs + [
         "-filter_complex", ";".join(filters),
-        "-map", f"[{v_final}]",
+        "-map", "[vend]",
     ]
     if a_out:
-        argv += ["-map", "[a]", "-c:a", "aac", "-b:a", rnd["audio_bitrate"],
+        argv += ["-map", "[aend]", "-c:a", "aac", "-b:a", rnd["audio_bitrate"],
                  "-ar", str(rnd["audio_rate"])]
     argv += ["-c:v", "libx264", "-preset", rnd["preset"], "-crf", str(rnd["crf"]),
              "-pix_fmt", "yuv420p", "-r", str(lay["out_fps"]),
@@ -779,7 +782,7 @@ def build_ffmpeg_args(inp: str, plan: dict, out_part: str, styles: dict,
              # the duration check fails (Osman, 2026-11-25, ffmpeg 9.0:
              # 34.23 s vs input 34.13 s). Same fix trim_audio_loudness
              # already uses. Harmless with no audio (single stream).
-             "-shortest",
+             "-shortest", "-t", f"{plan['duration_s']:.3f}",
              "-progress", "pipe:1", "-nostats", "-f", "mp4", out_part]
     return argv, temp_files
 
