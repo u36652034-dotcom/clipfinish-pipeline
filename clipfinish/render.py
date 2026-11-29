@@ -587,7 +587,11 @@ def build_ffmpeg_args(inp: str, plan: dict, out_part: str, styles: dict,
         filters.append(f"{''.join(seg_labels)}concat=n={len(seg_labels)}:v=1:a=0[vc]")
     else:
         filters.append(f"{seg_labels[0]}null[vc]")
-
+    refs = [i for i, f in enumerate(filters) if f.startswith("[vpre]trim=")]
+    if len(refs) > 1:
+        for k, i in enumerate(refs):
+            filters[i] = filters[i].replace("[vpre]", f"[vpre{k}]", 1)
+        filters.append(f"[vpre]split={len(refs)}" + "".join(f"[vpre{k}]" for k in range(len(refs))))
     v_out = "vc"
     # layout: no black bars. The processed video itself, scaled down,
     # heavily blurred and darkened, fills the whole frame behind the
