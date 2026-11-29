@@ -164,6 +164,7 @@ jobs:
 
       - name: Upload finals to Google Drive (permanent)
         env:
+          RCLONE_CONFIG_R2_NO_CHECK_BUCKET: "true"
           GDRIVE_SA_JSON_B64: ${{ secrets.GDRIVE_SA_JSON_B64 }}
           GDRIVE_VIDEOS_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
           BATCH_ID: ${{ inputs.batch_id }}
