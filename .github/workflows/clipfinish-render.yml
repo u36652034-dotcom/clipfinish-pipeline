@@ -108,9 +108,9 @@ jobs:
           echo "LLM_BASE_URL=$BASE" >> "$GITHUB_ENV"
           echo "LLM_MODEL=$MODEL" >> "$GITHUB_ENV"
           CODE=$(curl -s -o /tmp/models.json -w "%{http_code}" \
-            "$BASE/v1/models" -H "Authorization: Bearer $KEY")
+            "${BASE%/}/models" -H "Authorization: Bearer $KEY")
           if [ "$CODE" != "200" ]; then
-            echo "ERROR: LLM endpoint did not answer (HTTP $CODE at $BASE/v1/models). Stopping before any clip renders."
+            echo "ERROR: LLM endpoint did not answer (HTTP $CODE at ${BASE%/}/models). Stopping before any clip renders."
             cat /tmp/models.json || true
             exit 1
           fi
