@@ -162,7 +162,7 @@ jobs:
           done
           ls -la finished/
 
-            - name: Upload finals to Google Drive (permanent)
+      - name: Upload finals to Google Drive (permanent)
         env:
           GDRIVE_SA_JSON_B64: ${{ secrets.GDRIVE_SA_JSON_B64 }}
           GDRIVE_VIDEOS_FOLDER_ID: ${{ secrets.GDRIVE_VIDEOS_FOLDER_ID }}
