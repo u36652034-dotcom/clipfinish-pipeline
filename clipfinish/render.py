@@ -762,9 +762,9 @@ def build_ffmpeg_args(inp: str, plan: dict, out_part: str, styles: dict,
         else:
             filters.append(f"[a0]alimiter=limit={loud_cfg["limiter"]}:level=false[a]")
         a_out = "a"
-    filters.append(f"[{v_final}]tpad=stop_mode=clone:stop_duration=0.5[vend]")
+    filters.append(f"[{v_final}]tpad=stop_mode=clone:stop_duration=5[vend]")
     if a_out:
-        filters.append("[a]apad=pad_dur=0.5[aend]")
+        filters.append(f"[a]apad=whole_dur={plan['duration_s']:.3f}[aend]")
 
     argv = ["ffmpeg", "-v", "error", "-y"] + inputs + [
         "-filter_complex", ";".join(filters),
