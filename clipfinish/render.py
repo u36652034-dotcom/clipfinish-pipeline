@@ -930,7 +930,7 @@ def render_podcast(inp: str, plan: dict, out_part: str, styles: dict,
               f"measured_TP={loud['input_tp']:.2f}:measured_LRA={loud['input_lra']:.2f}:"
               f"measured_thresh={loud['input_thresh']:.2f}:"
               f"offset={loud['target_offset']:.2f}:linear=true,"
-              f"alimiter=limit={loud_cfg["limiter"]}:level=false")
+              f"alimiter=limit={loud_cfg["limiter"]}:level=false,apad")
         cmd = ["ffmpeg", "-v", "error", "-y", "-i", inp,
                "-map", "0:v", "-map", "0:a", "-c:v", "copy",
                "-af", ln, "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
