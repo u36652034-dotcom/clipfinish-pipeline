@@ -83,7 +83,7 @@ def _single_pass(path: str, a: dict, info: dict, bus=None):
                          progress=min(0.85, 0.1 + 0.7 * len(frames) /
                                       max(1, int(info["duration_s"] * a["sample_fps"]))))
         proc.wait()
-    with open(err_path) as f:
+    with open(err_path, errors="replace") as f:
         stderr = f.read()
     try:
         os.remove(err_path)
