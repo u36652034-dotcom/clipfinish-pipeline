@@ -22,7 +22,7 @@ SHOWINFO_RE = re.compile(r"pts_time:([0-9.]+)")
 
 
 def _run(cmd, timeout=300):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+    return subprocess.run(cmd, capture_output=True, text=True, errors="replace", timeout=timeout,
                           stdin=subprocess.DEVNULL)
 
 
