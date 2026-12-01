@@ -965,7 +965,7 @@ def _run_ffmpeg_progress(argv: list[str], bus, duration_s: float,
     import threading
     import time as _time
     proc = subprocess.Popen(argv, stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, text=True,
+                            stderr=subprocess.STDOUT, text=True, errors="replace",
                             stdin=subprocess.DEVNULL)
     CURRENT_PROC["proc"] = proc
     dur_us = max(1, int(duration_s * 1_000_000))
