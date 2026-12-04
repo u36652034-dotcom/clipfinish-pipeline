@@ -1,0 +1,264 @@
+# ClipFinish styles.toml — EVERY threshold, weight and style number lives here.
+# Code must read these values; nothing below is duplicated as a literal in code.
+
+[classify]
+confident_min = 0.55
+margin_min    = 0.15
+other_below   = 0.35
+podcast_inset_penalty = 0.6
+
+# Signal spec: full = value at which the signal is 1, zero = value at which it is 0.
+# band_low/band_high = inclusive band where the signal is 1, falling linearly to 0
+# at band_zero_low / band_zero_high (or to the stated "at_1" value for reaction face).
+# type: "up" (1 at full, 0 at zero, linear), "down" (1 at low, 0 at high),
+#       "band" (1 inside band, 0 outside the zero points).
+
+[classify.podcast.face_presence]
+type = "up"
+full = 0.95
+zero = 0.60
+weight = 0.30
+[classify.podcast.face_area_mean]
+type = "up"
+full = 0.12
+zero = 0.03
+weight = 0.15
+[classify.podcast.motion_mean]
+type = "down"
+full = 0.02
+zero = 0.08
+weight = 0.20
+[classify.podcast.cuts_per_10s]
+type = "down"
+full = 1.0
+zero = 4.0
+weight = 0.20
+[classify.podcast.speech_ratio]
+type = "up"
+full = 0.90
+zero = 0.60
+weight = 0.15
+
+[classify.reaction.cuts_per_10s]
+type = "band"
+band_low = 2.0
+band_high = 6.0
+zero_low = 1.0
+zero_high = 9.0
+weight = 0.25
+[classify.reaction.inset_or_static]
+type = "special_inset_static"
+weight = 0.25
+# inset_or_static: 1 if inset_window true or static_area_pct >= static_full;
+# 0 if static_area_pct <= static_zero; linear in between when no inset window.
+[classify.reaction.inset_or_static.params]
+static_full = 0.35
+static_zero = 0.10
+[classify.reaction.face_presence]
+type = "band"
+band_low = 0.50
+band_high = 0.90
+zero_low = 0.30
+zero_high = 1.0
+at_high = 0.3
+weight = 0.25
+[classify.reaction.speech_ratio]
+type = "up"
+full = 0.85
+zero = 0.55
+weight = 0.15
+[classify.reaction.motion_mean]
+type = "band"
+band_low = 0.04
+band_high = 0.10
+zero_low = 0.02
+zero_high = 0.20
+weight = 0.10
+
+[classify.gaming.low_face_or_facecam]
+type = "special_low_face"
+weight = 0.25
+# 1 if face_presence <= face_full or facecam_corner true; 0 if face_presence >= face_zero.
+[classify.gaming.low_face_or_facecam.params]
+face_full = 0.20
+face_zero = 0.60
+[classify.gaming.motion_mean]
+type = "up"
+full = 0.12
+zero = 0.05
+weight = 0.30
+[classify.gaming.saturation_mean]
+type = "up"
+full = 0.50
+zero = 0.30
+weight = 0.15
+[classify.gaming.peak_sharpness]
+type = "up"
+full = 15.0
+zero = 6.0
+weight = 0.20
+[classify.gaming.cuts_per_10s]
+type = "down"
+full = 2.0
+zero = 6.0
+weight = 0.10
+
+[limits]
+zoom_cap = 1.08
+min_segment_s = 1.0
+min_duration_s = 5.0
+max_duration_s = 90.0
+max_upload_mb = 200
+min_disk_multiple = 3.0
+title_max_lines = 2
+title_max_chars = 22
+# Title fit (round 9): a title line may be at most this wide in pixels;
+# _fit_title wraps words and shrinks the font instead of cutting the
+# title off at title_max_chars (kept as a fallback when Pillow/the font
+# is unavailable for measuring).
+title_max_width_px = 1000
+title_min_fontsize = 36
+sfx_min_gap_s = 1.2
+beat_split_silence_window_s = 0.4
+beat_split_min_gap_to_cut_s = 0.3
+
+[analyze]
+sample_fps = 4
+frame_width_px = 320
+scene_threshold = 0.25
+diff_spike_multiple = 4.0
+cut_merge_s = 0.3
+haar_scale_factor = 1.1
+haar_min_neighbors = 5
+haar_min_size_px = 24
+# Face detection runs on a 240 px downscale of the gray frame: on this VM
+# Haar at 320 px costs ~115 ms/frame (9.5 s per 20 s clip), at 240 px ~70 ms
+# (5.7 s), at 160 px ~30 ms but face_presence collapses (0.37 -> 0.17 on
+# the Sam stand-in: small/angled faces fall below the detector). At 240 px
+# face_presence is 0.34 vs 0.37 at 320 px — negligible loss. Faces in 9:16
+# talking-head clips are ~70-90 px wide at 320 px, so ~50-65 px at 240 px,
+# well above haar_min_size_face_px. Motion/color/static still use 320 px.
+face_width_px = 240
+haar_min_size_face_px = 18
+silence_db = -35
+silence_min_s = 0.2
+bar_brightness = 16
+static_brightness_delta = 3
+facecam_area_max = 0.08
+facecam_outer = 0.30
+peak_window_s = 0.5
+peak_min_gap_s = 2.0
+peak_count = 3
+
+[layout]
+frame_video_w = 844
+frame_video_h = 1500
+frame_pad_x = 118
+frame_pad_y = 240
+out_w = 1080
+out_h = 1920
+out_fps = 30
+window_w = 1080
+window_h = 1000
+# Blurred background (round 9): the frame/window layouts no longer pad
+# with black. The processed video itself, scaled down, heavily blurred
+# and darkened, fills the whole frame behind the main video.
+# bg_darkness is a MULTIPLIER (1.0 = no darkening): an eq brightness
+# offset crushed the shadows and shifted the hue red (round 9 fix).
+bg_blur_sigma = 18
+bg_darkness = 0.65
+bg_small_w = 270
+bg_small_h = 480
+
+[text]
+title_fontsize = 64
+title_y1 = 90
+title_y2 = 165
+title_line2_color = "0xFFE600"
+title_border_w = 6
+credit_fontsize = 40
+credit_y = 1790
+credit_border_w = 4
+
+[loudness]
+target_lufs = -14.0
+true_peak_db = -1.5
+lra = 11
+tolerance_lu = 1.0
+verify_tolerance_lu = 1.0
+verify_true_peak_max_db = -1.0
+limiter = 0.70
+# 0.70 = -3.1 dB sample-peak cap. AAC 192k encoding raises true peak by
+# ~+1.8 dB on real clips (measured: -1.50 -> +0.27), so the PRD template
+# value 0.89 (-1.0 dB) fails the T5 gate (TP <= -1.0 dB after encode).
+# 0.70 keeps post-AAC TP <= -1.0 dB. See CALIBRATION.md 2026-11-24.
+
+[render]
+crf = 18
+preset = "veryfast"
+audio_bitrate = "192k"
+audio_rate = 48000
+
+[profile.podcast]
+picture = "copy"
+loudness_tolerance_lu = 1.0
+
+[profile.reaction]
+layout       = "frame"
+beat_max_s   = 3.0
+zoom         = 1.08
+whoosh_db    = -16
+sfx_gap_s    = 1.2
+
+[profile.gaming]
+layout       = "none"
+beat_max_s   = 3.0
+zoom         = 1.05
+shake_peaks  = 3
+shake_s      = 0.5
+shake_amp_pct = 0.012
+boom_db      = -10
+whoosh_db    = -18
+
+[profile.other]
+picture = "copy"
+
+[features]
+# Reference-style finish, measured 2026-11-24 from
+# youtube.com/shorts/pkk2LViVR4E (see reference/ANALYSIS.md).
+# Video-changing features (hook freeze, payoff push-in, closing dim) need a
+# transcript; audio-only ones (clicks, bed, sting) apply whenever enabled.
+enabled = true
+# Freeze hold: the hook frame is held while the thought text types.
+# Osman, 2026-11-24: max 2s allowed, 1.5s recommended.
+hook_hold_s = 1.5
+typing_ms_per_char = 60
+hook_max_freeze_at_s = 2.5
+bed_target_dbfs = -27.0
+# Warm A-major pad (A3 220, C#4 277.18, E4 329.63). The previous bed used
+# high pure sines (800/1600/2000 Hz) and sounded like a piercing beep —
+# Osman: "shitty beep sound, got me headache" (2026-11-24). No tone above
+# ~330 Hz in the bed now; the pad sits under the voice instead of whining
+# over it. Real music tracks (his Drive library) replace this bed later.
+bed_freqs_hz = [220.0, 277.18, 329.63]
+# lavfi sine source is only -21.1 dB mean (peak -18.1), NOT full-scale:
+# amp 0.035 measured the mixed bed at -46.5 dB, ~20 dB under target.
+# amp 0.35 puts the mixed 3-sine bed at ~-28 dBFS (verified 2026-11-24).
+bed_amp = 0.35
+click_db = -18
+click_gap_db = -35
+click_lead_s = 0.10
+# Freeze-start click (Osman, 2026-11-27): a soft click the moment the
+# freeze frame starts, on every hook video. Softer than the cut clicks
+# (-24 vs -18) — background level, not loud.
+freeze_click_db = -24
+# Keyboard typing SFX under the hook text while it types (Osman,
+# 2026-11-27): soft background beat for the whole hold, not loud.
+# The typing file peaks at -6.2 dB and is sparse (RMS -35 dB), so it
+# needs a much smaller cut than the click: -15 dB puts the keystroke
+# peaks around -21 dBFS — clearly audible under the voice, still
+# background. (-24 dB measured inaudible: buried 26 dB under the voice.)
+typing_db = -15
+sting_db = -6
+payoff_zoom = 1.08
+closing_dim = -0.10

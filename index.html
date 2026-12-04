@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClipFinish</title>
+<style>
+:root{--bg:#f7f7f5;--surface:#fff;--text:#1c1c1e;--muted:#6e6e73;--border:#d9d9d6;
+--accent:#0a6cff;--ok:#1a7f37;--err:#c81e1e;--chip:#ececea}
+@media(prefers-color-scheme:dark){:root{--bg:#17171a;--surface:#232327;--text:#f2f2f0;
+--muted:#a1a1a6;--border:#3a3a40;--accent:#5b9dff;--ok:#3fb950;--err:#ff7b72;--chip:#2e2e33}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);
+font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+h1{font-size:20px;margin:0 8px 0 0}
+input[type=text],select{font:inherit;padding:6px 8px;border:1px solid var(--border);
+border-radius:6px;background:var(--surface);color:var(--text)}
+button{font:inherit;padding:7px 14px;border:0;border-radius:6px;background:var(--accent);
+color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+button.ghost{background:var(--chip);color:var(--text)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;
+padding:12px;margin-bottom:12px}
+#drop{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;
+color:var(--muted);margin-bottom:12px;cursor:pointer}
+#drop.over{border-color:var(--accent);color:var(--accent)}
+#stages{display:flex;gap:6px;flex-wrap:wrap}
+.chip{flex:1;min-width:90px;padding:8px;border-radius:8px;background:var(--chip);
+font-size:12px;text-align:center;color:var(--muted)}
+.chip.running{background:var(--accent);color:#fff;animation:pulse 1.2s infinite}
+.chip.done{background:#e6f4ea;color:var(--ok)}
+.chip.error{background:#fdecea;color:var(--err)}
+.chip .t{display:block;font-size:11px;margin-top:2px}
+@keyframes pulse{50%{opacity:.6}}
+#bar{height:4px;background:var(--chip);border-radius:2px;margin-top:8px}
+#bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:2px}
+#det-type{font-size:28px;font-weight:700}
+.bars div{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+.bars .track{flex:1;height:8px;background:var(--chip);border-radius:4px}
+.bars .fill{height:100%;background:var(--accent);border-radius:4px}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;background:var(--chip);
+font-size:12px;margin-left:8px}
+#timeline{position:relative;height:44px;background:var(--chip);border-radius:6px;overflow:hidden}
+#timeline .cut{position:absolute;top:0;bottom:0;width:2px;background:#888}
+#timeline .split{position:absolute;top:0;bottom:0;width:1px;background:#bbb}
+#timeline .zoom{position:absolute;top:0;bottom:0;background:rgba(10,108,255,.25)}
+#timeline .shake{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(45deg,rgba(200,30,30,.35) 0 4px,transparent 4px 8px)}
+#timeline .sfx{position:absolute;top:2px;font-size:12px}
+#timeline .peak{position:absolute;bottom:2px;width:6px;height:6px;border-radius:50%;background:#e6a700}
+#log{height:180px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;
+white-space:pre-wrap;margin:0}
+.vids{display:flex;gap:12px;flex-wrap:wrap}
+.vids video{width:100%;max-width:400px;border-radius:8px;background:#000}
+#settings{display:none}
+#settings.open{display:block}
+label{display:block;font-size:12px;color:var(--muted);margin:8px 0 2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.hidden{display:none}
+</style></head>
+<body><div class="wrap">
+<header><h1>ClipFinish</h1><button id="gear" class="ghost" title="Settings">&#9881;</button>
+<span id="status" style="color:var(--muted)">Idle</span></header>
+
+<div id="drop">Drop a clip here, or <button class="ghost" id="openBtn">Open file</button>
+<input type="file" id="fileInput" accept=".mp4,.mov,.mkv" class="hidden"></div>
+<div class="row" style="margin-bottom:12px">
+<input type="text" id="title" placeholder="Title (line1 | line2)" style="flex:2">
+<input type="text" id="credit" placeholder="@credit" style="flex:1">
+<select id="typeSel"><option value="auto">auto</option><option value="podcast">podcast</option>
+<option value="reaction">reaction</option><option value="gaming">gaming</option></select>
+<label style="font-size:13px;white-space:nowrap"><input type="checkbox" id="featChk" checked> Reference style (hook, music, clicks)</label>
+<label style="font-size:13px;white-space:nowrap" title="Freeze frame + typing hook text. Untick for a plain render with no freeze and no hook text."><input type="checkbox" id="hookChk" checked> Freeze frame hook</label>
+<button id="runBtn" disabled>Run</button>
+<button id="cancelBtn" class="ghost hidden">Cancel</button></div>
+<div class="row" style="margin-bottom:12px">
+<label style="font-size:13px;white-space:nowrap">Music</label>
+<select id="musicSel" style="flex:2"><option value="auto">Auto pick — best for this clip</option><option value="off">Built-in pad only (no song)</option></select>
+<span id="musicCount" style="font-size:12px;color:var(--muted)"></span></div>
+
+<div class="card"><div id="stages"></div><div id="bar"><i></i></div></div>
+
+<div class="card hidden" id="detCard"><div><span id="det-type">—</span>
+<span class="badge" id="det-src">rules</span>
+<span id="det-conf" style="color:var(--muted)"></span></div>
+<div class="bars" id="det-bars"></div>
+<div id="det-llm" style="color:var(--muted);font-size:12px"></div>
+<div class="row" style="margin-top:8px"><select id="replanType">
+<option value="podcast">podcast</option><option value="reaction">reaction</option>
+<option value="gaming">gaming</option><option value="other">other</option></select>
+<button id="replanBtn" class="ghost">Re-plan</button></div></div>
+
+<div class="card hidden" id="tlCard"><div style="font-size:12px;color:var(--muted);margin-bottom:6px">
+Timeline — grey ticks: real cuts · light ticks: beat splits · blue: zoom · zigzag: shake · &#9834;: sfx · dots: loud peaks</div>
+<div id="timeline"></div></div>
+
+<div class="card"><div class="row"><strong>Log</strong><button id="logToggle" class="ghost">Collapse</button></div>
+<pre id="log"></pre></div>
+
+<div class="card hidden" id="resCard"><div class="vids">
+<div><div style="font-size:12px;color:var(--muted)">Original</div>
+<video id="origV" controls playsinline></video></div>
+<div><div style="font-size:12px;color:var(--muted)">Finished</div>
+<video id="finV" controls playsinline></video></div></div>
+<div class="row" style="margin-top:8px"><button id="dlBtn" class="ghost">Download finished</button>
+<span id="outPath" style="font-size:12px;color:var(--muted);word-break:break-all"></span></div></div>
+
+<div class="card hidden" id="musicCard">
+<div style="font-size:12px;color:var(--muted)">Background music</div>
+<div id="musicDesc" style="font-size:13px"></div>
+<div class="row" style="margin-top:6px">
+<button id="musicOk" class="ghost">Approve</button>
+<input type="text" id="musicReason" placeholder="Why not? e.g. too slow" style="flex:2">
+<button id="musicNext" class="ghost">Try another</button>
+<button id="musicApply" class="ghost hidden">Use this track</button>
+<span id="musicMsg" style="font-size:12px;color:var(--muted)"></span>
+</div></div>
+
+<div class="card" id="settings"><strong>Settings — LLM</strong>
+<label>Base URL</label><input type="text" id="sBase" style="width:100%">
+<label>Model</label><input type="text" id="sModel" style="width:100%">
+<label>Mode</label><select id="sMode"><option>off</option><option>auto</option><option>always</option></select>
+<label><input type="checkbox" id="sVision"> Send frames (vision)</label>
+<label>API key (write-only, never shown again)</label>
+<input type="password" id="sKey" style="width:100%">
+<div class="row" style="margin-top:8px"><button id="saveSet">Save settings</button>
+<span id="setMsg" style="color:var(--muted);font-size:12px"></span></div></div>
+</div>
+<script>
+"use strict";
+const STAGES=["probe","analyze","classify","llm","plan","render"];
+const LABELS={probe:"Probe",analyze:"Analyze",classify:"Classify",llm:"LLM check",plan:"Plan",render:"Render"};
+let jobId=null,es=null,file=null,state={},pollTimer=null;
+const $=id=>document.getElementById(id);
+function chipHtml(){return STAGES.map(s=>`<div class="chip" id="chip-${s}">${LABELS[s]}<span class="t"></span></div>`).join("")}
+$("stages").innerHTML=chipHtml();
+function setChip(stage,status,extra){const c=$("chip-"+stage);if(!c)return;
+c.className="chip "+(status==="done"?"done":status==="error"?"error":status==="running"?"running":status==="skipped"?"done":"");
+c.querySelector(".t").textContent=extra||"";}
+function logLine(msg){const l=$("log");l.textContent+=(l.textContent?"\n":"")+msg;
+const lines=l.textContent.split("\n");if(lines.length>200)l.textContent=lines.slice(-200).join("\n");
+l.scrollTop=l.scrollHeight;}
+function resetUI(){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}
+STAGES.forEach(s=>setChip(s,"waiting",""));$("bar").firstElementChild.style.width="0";
+$("detCard").classList.add("hidden");$("tlCard").classList.add("hidden");$("resCard").classList.add("hidden");
+$("musicCard").classList.add("hidden");$("musicApply").classList.add("hidden");
+$("musicDesc").textContent="";$("musicMsg").textContent="";$("musicReason").value="";}
+function drawTimeline(plan,dur){const tl=$("timeline");tl.innerHTML="";if(!plan||!dur)return;
+const pct=t=>(t/dur*100)+"%";
+(plan.edits||[]).forEach(e=>{if(e.op==="beat_split"){const d=document.createElement("div");
+d.className="split";d.style.left=pct(e.at);tl.appendChild(d);}
+if(e.op==="sfx"){const d=document.createElement("div");d.className="sfx";d.style.left=pct(e.at);
+d.textContent="\u266A";tl.appendChild(d);}});
+(plan.segments||[]).forEach(s=>{if(s.zoom&&s.zoom>1){const d=document.createElement("div");
+d.className="zoom";d.style.left=pct(s.start);d.style.width=((s.end-s.start)/dur*100)+"%";tl.appendChild(d);}
+if(s.shake){const d=document.createElement("div");d.className="shake";d.style.left=pct(s.start);
+d.style.width=((s.end-s.start)/dur*100)+"%";tl.appendChild(d);}});}
+function onEvent(ev){logLine(`[${ev.stage}/${ev.status}] ${ev.msg||""}`);
+if(ev.stage==="job"&&(ev.status==="done"||ev.status==="error")){fetchState();}
+if(ev.stage==="music"&&ev.status==="waiting"){fetchState();}
+if(ev.status==="running")setChip(ev.stage,"running");
+else if(ev.status==="done"){setChip(ev.stage,"done",ev.t?ev.t.toFixed(1)+"s":"");
+if(ev.data&&ev.data.progress!=null)$("bar").firstElementChild.style.width=(ev.data.progress*100)+"%";}
+else if(ev.status==="skipped")setChip(ev.stage,"skipped","\u2014 "+((ev.data&&ev.data.reason)||""));
+else if(ev.status==="error")setChip(ev.stage,"error","");
+if(ev.stage==="render"&&ev.progress!=null)$("bar").firstElementChild.style.width=(ev.progress*100)+"%";
+if(ev.stage==="classify"&&ev.data&&ev.data.rule_scores){$("detCard").classList.remove("hidden");
+$("det-type").textContent=ev.data.type;$("det-conf").textContent="confidence "+(ev.data.confidence||"").toFixed?Number(ev.data.confidence).toFixed(2):"";
+$("det-bars").innerHTML=Object.entries(ev.data.rule_scores).map(([k,v])=>
+`<div><span style="width:70px">${k}</span><div class="track"><div class="fill" style="width:${Math.round(v*100)}%"></div></div><span>${v.toFixed(2)}</span></div>`).join("");}
+if(ev.stage==="llm"&&ev.data&&ev.data.type){$("det-llm").textContent=
+`LLM: ${ev.data.type} (${ev.data.confidence}) — ${ev.data.reason||""}`;}
+if(ev.stage==="plan"&&ev.data&&ev.data.edits){$("tlCard").classList.remove("hidden");
+fetch(`/api/jobs/${jobId}`).then(r=>r.json()).then(j=>{if(j.plan)drawTimeline(j.plan,j.report?j.report.duration_s:0);});}}
+async function fetchState(){if(!jobId)return;const j=await (await fetch(`/api/jobs/${jobId}`)).json();
+state=j;
+if(j.music_pending){$("musicCard").classList.remove("hidden");
+const left=Math.max(0,Math.round((j.music_wait_deadline||0)-Date.now()/1000));
+$("musicDesc").textContent="Waiting for your approval — auto-approves in ~"+left+"s: "+j.music_pending.name+" — "+(j.music_pending.description||"")+" (score "+j.music_pending.score+")";
+$("musicMsg").textContent="Plan and render start after you approve.";
+$("musicApply").classList.add("hidden");
+$("musicOk").disabled=false;$("musicNext").disabled=false;}
+else if(j.report){$("resCard").classList.remove("hidden");
+$("origV").src=`/api/jobs/${jobId}/file/original`;
+if(j.report.output&&j.report.output.file){$("finV").src=`/api/jobs/${jobId}/file/finished`;}
+$("outPath").textContent=j.report.output?j.report.output.file:"";
+$("dlBtn").onclick=()=>{const a=document.createElement("a");a.href=`/api/jobs/${jobId}/file/finished`;
+a.download=j.report.output.file;a.click();};
+$("det-src").textContent=j.report.detected?j.report.detected.source:"";
+if(j.report.music_pick){$("musicCard").classList.remove("hidden");
+$("musicDesc").textContent="Music used: "+j.report.music_pick.name+" — "+(j.report.music_pick.description||"")+" (score "+j.report.music_pick.score+")";
+$("musicMsg").textContent="";
+$("musicOk").disabled=false;$("musicNext").disabled=false;}
+else if(!j.music_candidate){$("musicCard").classList.add("hidden");}
+if(j.music_candidate){$("musicCard").classList.remove("hidden");
+$("musicDesc").textContent="Next pick: "+j.music_candidate.name+" — "+(j.music_candidate.description||"")+" (score "+j.music_candidate.score+")";
+$("musicApply").classList.remove("hidden");}
+if(j.plan)drawTimeline(j.plan,j.report.duration_s);}
+else if(j.music_pick){$("musicCard").classList.remove("hidden");
+$("musicDesc").textContent="Approved — rendering with: "+j.music_pick.name+" — "+(j.music_pick.description||"")+" (score "+j.music_pick.score+")";
+$("musicMsg").textContent="Approved — rendering with this track.";
+$("musicApply").classList.add("hidden");
+$("musicOk").disabled=true;$("musicNext").disabled=true;}
+if((j.status==="done"||j.status==="error"||j.status==="cancelled")
+&&!j.music_candidate&&!(j.report&&j.report.music_pick)){$("musicCard").classList.add("hidden");}
+const STATUS_LABEL={waiting_music:"Waiting for your music approval",running:"Running",done:"Done",error:"Error",cancelled:"Cancelled",queued:"Queued"};
+$("status").textContent="Status: "+(STATUS_LABEL[j.status]||j.status);
+if(j.status==="done"||j.status==="error"||j.status==="cancelled"){if(pollTimer){clearInterval(pollTimer);pollTimer=null;}$("runBtn").disabled=false;$("cancelBtn").classList.add("hidden");}}
+async function startJob(){if(!file)return;resetUI();
+const CH=512*1024,MB=v=>(v/1048576).toFixed(1)+" MB";
+$("status").textContent="Uploading… 0%";
+logLine("uploading "+file.name+" ("+MB(file.size)+") in "+MB(CH)+" chunks…");
+let up;
+try{const r0=await fetch("/api/uploads",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({filename:file.name,size:file.size})});
+up=await r0.json().catch(()=>({}));if(!r0.ok)throw new Error(up.error||("init failed ("+r0.status+")"));}
+catch(e){$("status").textContent="Error: upload failed — "+e.message;logLine("error: "+e.message);return;}
+let sent=0;
+for(let off=0;off<file.size;off+=CH){
+const blob=file.slice(off,Math.min(off+CH,file.size));
+let ok=false;
+for(let attempt=1;attempt<=3&&!ok;attempt++){
+let r;try{r=await fetch(`/api/uploads/${up.upload_id}/chunk?offset=${off}`,{method:"POST",headers:{"Content-Type":"application/octet-stream"},body:blob});}
+catch(e){if(attempt<3){logLine("chunk at "+MB(off)+" stalled, retrying…");await new Promise(rs=>setTimeout(rs,1000));continue;}
+$("status").textContent="Error: upload failed — connection dropped. Please try again.";logLine("error: chunk upload failed: "+e.message);return;}
+if(!r.ok){const dd=await r.json().catch(()=>({}));if(attempt<3){logLine("chunk at "+MB(off)+" failed ("+(dd.error||r.status)+"), retrying…");await new Promise(rs=>setTimeout(rs,1000));continue;}
+$("status").textContent="Error: "+(dd.error||("chunk upload failed ("+r.status+")"));logLine("error: "+(dd.error||r.status));return;}
+ok=true;}
+sent+=blob.size;$("status").textContent="Uploading… "+Math.round(sent/file.size*100)+"%";
+logLine("uploaded "+MB(sent)+" of "+MB(file.size));}
+$("status").textContent="Starting…";
+let r;try{r=await fetch(`/api/uploads/${up.upload_id}/finish`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({title:$("title").value,credit:$("credit").value,type:$("typeSel").value,features:$("featChk").checked,hook:$("hookChk").checked,music:$("musicSel").value})});}
+catch(e){$("status").textContent="Error: upload failed — connection dropped. Please try again.";logLine("error: "+e.message);return;}
+const d=await r.json().catch(()=>({}));
+if(!r.ok){logLine("error: "+(d.error||r.status));$("status").textContent="Error: "+(d.error||("upload failed ("+r.status+")"));return;}
+jobId=d.job_id;$("runBtn").disabled=true;$("cancelBtn").classList.remove("hidden");
+$("status").textContent="Running";
+if(es)es.close();
+es=new EventSource(`/api/jobs/${jobId}/events`);
+es.onmessage=e=>onEvent(JSON.parse(e.data));
+es.onerror=()=>{/* browser reconnects automatically; polling below covers gaps */};
+if(pollTimer)clearInterval(pollTimer);
+pollTimer=setInterval(()=>{if(jobId)fetchState().catch(()=>{});},2000);}
+$("runBtn").onclick=startJob;
+fetch("/api/music").then(r=>r.json()).then(d=>{const s=$("musicSel");
+(d.tracks||[]).forEach(t=>{const o=document.createElement("option");
+o.value=t.file;o.textContent=t.name+" — "+(t.description||"");s.appendChild(o);});
+$("musicCount").textContent=(d.tracks||[]).length+" songs in your library — pick one, or leave auto pick.";}).catch(()=>{});
+$("musicOk").onclick=async()=>{if(!jobId)return;
+const r=await fetch(`/api/jobs/${jobId}/music`,{method:"POST",
+headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"approve"})});
+if(r.ok&&state.status==="waiting_music"&&state.music_pending){
+$("musicDesc").textContent="Approved — rendering with: "+state.music_pending.name+" — "+(state.music_pending.description||"")+" (score "+state.music_pending.score+")";}
+$("musicMsg").textContent=r.ok?(state.status==="waiting_music"?"Approved — rendering with this track.":"Approved — this track stays."):"Approve failed.";};
+$("musicNext").onclick=async()=>{if(!jobId)return;
+$("musicMsg").textContent="Finding the next best track…";
+const r=await fetch(`/api/jobs/${jobId}/music`,{method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({action:"next",reason:$("musicReason").value})});
+const d=await r.json();
+if(r.ok){if(state.status==="waiting_music"){$("musicDesc").textContent="Waiting for your approval: "+d.candidate.name+" — "+(d.candidate.description||"")+" (score "+d.candidate.score+")";$("musicMsg").textContent="";}
+else{$("musicDesc").textContent="Next pick: "+d.candidate.name+" — "+(d.candidate.description||"")+" (score "+d.candidate.score+")";
+$("musicApply").classList.remove("hidden");$("musicMsg").textContent="";}}
+else $("musicMsg").textContent="No more tracks: "+(d.error||"");};
+$("musicApply").onclick=async()=>{if(!jobId)return;
+$("musicMsg").textContent="Re-rendering with this track…";
+$("musicApply").classList.add("hidden");
+const r=await fetch(`/api/jobs/${jobId}/music`,{method:"POST",
+headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"apply"})});
+if(!r.ok){const d=await r.json();$("musicMsg").textContent="Re-render failed: "+(d.error||"");}};
+$("cancelBtn").onclick=async()=>{await fetch(`/api/jobs/${jobId}/cancel`,{method:"POST"});
+$("status").textContent="Cancelling…";};
+$("replanBtn").onclick=async()=>{if(!jobId)return;
+const r=await fetch(`/api/jobs/${jobId}/replan`,{method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({type:$("replanType").value})});
+const d=await r.json();if(r.ok){logLine("re-planned: "+d.plan.profile);drawTimeline(d.plan,state.report?state.report.duration_s:0);}
+else logLine("re-plan failed: "+(d.error||""));};
+$("drop").onclick=e=>{if(e.target.id!=="openBtn")$("fileInput").click();};
+$("openBtn").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=e=>{file=e.target.files[0];if(file){$("runBtn").disabled=false;
+$("status").textContent="Ready: "+file.name;}};
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over");};
+$("drop").ondragleave=()=>$("drop").classList.remove("over");
+$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");
+file=e.dataTransfer.files[0];if(file){$("runBtn").disabled=false;$("status").textContent="Ready: "+file.name;}};
+$("logToggle").onclick=()=>{const l=$("log");const hid=l.style.display==="none";
+l.style.display=hid?"":"none";$("logToggle").textContent=hid?"Collapse":"Expand";};
+$("gear").onclick=async()=>{const s=$("settings");s.classList.toggle("open");
+if(s.classList.contains("open")){const d=await (await fetch("/api/settings")).json();
+$("sBase").value=d.llm.base_url||"";$("sModel").value=d.llm.model||"";
+$("sMode").value=d.llm.mode||"auto";$("sVision").checked=d.llm.vision!==false;
+$("setMsg").textContent=d.api_key_configured?(d.api_key_source==="file"?"API key is set — saved in this app (stays until you change it here)":d.api_key_source==="env"?"API key is set — from an environment variable, not from this panel":"API key is set"):"No API key set";}};
+$("saveSet").onclick=async()=>{const r=await fetch("/api/settings",{method:"PUT",
+headers:{"Content-Type":"application/json"},body:JSON.stringify({llm:{
+base_url:$("sBase").value,model:$("sModel").value,mode:$("sMode").value,
+vision:$("sVision").checked},api_key:$("sKey").value||undefined})});
+const d=await r.json();$("setMsg").textContent=r.ok?(d.key_saved?"Saved — API key stored in this app, it stays until you change it here":"Saved"):"Error: "+(d.error||"");$("sKey").value="";};
+</script></body></html>
