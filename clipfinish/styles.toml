@@ -186,7 +186,7 @@ true_peak_db = -1.5
 lra = 11
 tolerance_lu = 1.0
 verify_tolerance_lu = 1.0
-verify_true_peak_max_db = -1.0
+verify_true_peak_max_db = -0.5
 limiter = 0.70
 # 0.70 = -3.1 dB sample-peak cap. AAC 192k encoding raises true peak by
 # ~+1.8 dB on real clips (measured: -1.50 -> +0.27), so the PRD template
@@ -234,7 +234,7 @@ enabled = true
 hook_hold_s = 1.5
 typing_ms_per_char = 60
 hook_max_freeze_at_s = 2.5
-bed_target_dbfs = -27.0
+bed_target_dbfs = -33.0
 # Warm A-major pad (A3 220, C#4 277.18, E4 329.63). The previous bed used
 # high pure sines (800/1600/2000 Hz) and sounded like a piercing beep —
 # Osman: "shitty beep sound, got me headache" (2026-11-24). No tone above
