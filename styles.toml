@@ -246,7 +246,13 @@ enabled = true
 hook_hold_s = 1.5
 typing_ms_per_char = 60
 hook_max_freeze_at_s = 2.5
-bed_target_dbfs = -27.0
+bed_target_dbfs = -33.0
+# -33 dBFS, not -27: the bed was too loud under the voice (Osman,
+# 2026-12-06 — the slowed-piano bed cut through the speech and its
+# sharp attacks also pushed the true peak over the verify gate).
+# 6 dB quieter, so the music sits under the voice instead of
+# competing with it. The gain is levelled from the bed window's own
+# RMS, so this lowers both the bed level and its peak contribution.
 # Warm A-major pad (A3 220, C#4 277.18, E4 329.63). The previous bed used
 # high pure sines (800/1600/2000 Hz) and sounded like a piercing beep —
 # Osman: "shitty beep sound, got me headache" (2026-11-24). No tone above
